@@ -39,14 +39,18 @@ async def predict(r: PredictRequest):
             res.raise_for_status()
     except httpx.HTTPError as e:
         raise HTTPException(502, f"Model service error: {e}")
-    event, data = None, None
+    event, data, err = None, None, None
     for line in res.text.splitlines():
         if line.startswith("event:"):
             event = line[6:].strip()
-        elif line.startswith("data:") and event == "complete":
-            data = json.loads(line[5:].strip())
+        elif line.startswith("data:"):
+            body = line[5:].strip()
+            if event == "complete":
+                data = json.loads(body)
+            elif event == "error":
+                err = body
     if not data:
-        raise HTTPException(502, "Model service returned an error.")
+        raise HTTPException(502, f"Model service returned an error: {err or 'no details'}")
     return {"model": r.model, "date": data[0]["date"], "cylinders": data[0]["cylinders"]}
 
 
